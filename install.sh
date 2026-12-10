@@ -13,12 +13,15 @@ NEMO_ACTIONS_DIR="${NEMO_ACTIONS_DIR:-$HOME/.local/share/nemo/actions}"
 ./build.sh "$@"
 
 # --- install binaries --------------------------------------------------------
+# Cargo honors CARGO_TARGET_DIR (e.g. "target/local"), so the binaries may
+# not live in the default target/release.
+TARGET_DIR="${CARGO_TARGET_DIR:-target}"
 mkdir -p "$BIN_DIR"
-install -m 0755 target/release/gitlog    "$BIN_DIR/gitlog"
-install -m 0755 target/release/gitcommit "$BIN_DIR/gitcommit"
-install -m 0755 target/release/gitpush   "$BIN_DIR/gitpush"
-install -m 0755 target/release/gitpull   "$BIN_DIR/gitpull"
-install -m 0755 target/release/gitrebase "$BIN_DIR/gitrebase"
+install -m 0755 "$TARGET_DIR/release/gitlog"    "$BIN_DIR/gitlog"
+install -m 0755 "$TARGET_DIR/release/gitcommit" "$BIN_DIR/gitcommit"
+install -m 0755 "$TARGET_DIR/release/gitpush"   "$BIN_DIR/gitpush"
+install -m 0755 "$TARGET_DIR/release/gitpull"   "$BIN_DIR/gitpull"
+install -m 0755 "$TARGET_DIR/release/gitrebase" "$BIN_DIR/gitrebase"
 
 # --- install nemo actions ----------------------------------------------------
 # The Comment field of the action files contains a placeholder that is

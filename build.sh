@@ -55,10 +55,14 @@ fi
 # --- build ---------------------------------------------------------------------
 cargo build --release
 
+# Cargo honors CARGO_TARGET_DIR (e.g. "target/local"), so the binaries may
+# not live in the default target/release.
+TARGET_DIR="${CARGO_TARGET_DIR:-target}"
+
 echo
 echo "Done. Run with:"
-echo "  target/release/gitlog <path-to-git-repo>     # commit history"
-echo "  target/release/gitcommit [path-to-git-repo]  # commit window"
-echo "  target/release/gitpush [path-to-git-repo]    # push window"
-echo "  target/release/gitpull [path-to-git-repo]    # pull window"
-echo "  target/release/gitrebase [path-to-git-repo] <commit-hash>  # edit commit details"
+echo "  $TARGET_DIR/release/gitlog <path-to-git-repo>     # commit history"
+echo "  $TARGET_DIR/release/gitcommit [path-to-git-repo]  # commit window"
+echo "  $TARGET_DIR/release/gitpush [path-to-git-repo]    # push window"
+echo "  $TARGET_DIR/release/gitpull [path-to-git-repo]    # pull window"
+echo "  $TARGET_DIR/release/gitrebase [path-to-git-repo] <commit-hash>  # edit commit details"
