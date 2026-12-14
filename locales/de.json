@@ -117,5 +117,21 @@
   "pull.dropped.hint": "Noch ist nichts verloren - die Commits sind weiterhin im Reflog. Machen Sie den Pull mit der Schaltfläche unten rückgängig und pushen Sie den geänderten Commit entweder mit \"Force with lease\" (gitpush) oder machen Sie die Entfernung zu einem eigenen Commit.",
   "pull.undo": "Pull rückgängig machen",
   "error.undo_failed": "Rückgängigmachen des Pulls fehlgeschlagen: %{error}",
-  "commit.pushed_amend": "Warnung: Der letzte Commit wurde bereits gepusht. Ihn zu amendieren schreibt veröffentlichte Geschichte - Sie müssen ihn force-pushen (gitpush, Force with lease), und ein späterer pull --rebase würde den amendierten Commit verwerfen."
+  "commit.pushed_amend": "Warnung: Der letzte Commit wurde bereits gepusht. Ihn zu amendieren schreibt veröffentlichte Geschichte - Sie müssen ihn force-pushen (gitpush, Force with lease), und ein späterer pull --rebase würde den amendierten Commit verwerfen.",
+  "checkout.title": "git checkout - %{branch}",
+  "checkout.group.target": "Checkout",
+  "checkout.group.options": "Optionen",
+  "checkout.branch": "Branch",
+  "checkout.tag": "Tag",
+  "checkout.commit": "Commit",
+  "checkout.commit_hash": "Commit-Hash",
+  "checkout.new_branch": "Neuen Branch erstellen",
+  "checkout.new_branch_name": "Name des neuen Branches",
+  "checkout.track_remote": "Remote-Branch tracken",
+  "checkout.overwrite": "Branch überschreiben, falls er existiert",
+  "checkout.cancel": "Abbrechen",
+  "checkout.checkout": "Checkout",
+  "checkout.error.empty_target": "Es gibt nichts auszuchecken.",
+  "checkout.error.empty_commit": "Bitte gib einen Commit-Hash ein.",
+  "checkout.error.empty_new_branch": "Bitte gib einen Namen für den neuen Branch ein."
 }

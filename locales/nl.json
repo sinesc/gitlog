@@ -117,5 +117,21 @@
   "pull.dropped.hint": "Er is nog niets verloren - de commits staan nog in het reflog. Maak de pull ongedaan met de knop hieronder en push de amended commit daarna met \"force with lease\" (gitpush), of maak van de verwijdering een aparte commit.",
   "pull.undo": "Pull ongedaan maken",
   "error.undo_failed": "Ongedaan maken van de pull mislukt: %{error}",
-  "commit.pushed_amend": "Waarschuwing: de laatste commit is al gepusht. Ervan amendieren herschrijft gepubliceerde historie - u moet force-pushen (gitpush, force with lease), en een latere pull --rebase zou de amended commit verwijderen."
+  "commit.pushed_amend": "Waarschuwing: de laatste commit is al gepusht. Ervan amendieren herschrijft gepubliceerde historie - u moet force-pushen (gitpush, force with lease), en een latere pull --rebase zou de amended commit verwijderen.",
+  "checkout.title": "git checkout - %{branch}",
+  "checkout.group.target": "Checkout",
+  "checkout.group.options": "Opties",
+  "checkout.branch": "Branch",
+  "checkout.tag": "Tag",
+  "checkout.commit": "Commit",
+  "checkout.commit_hash": "commit-hash",
+  "checkout.new_branch": "Nieuwe branch maken",
+  "checkout.new_branch_name": "naam van de nieuwe branch",
+  "checkout.track_remote": "Remote-branch tracken",
+  "checkout.overwrite": "Branch overschrijven als hij bestaat",
+  "checkout.cancel": "Annuleren",
+  "checkout.checkout": "Checkout",
+  "checkout.error.empty_target": "Er is niets om uit te checken.",
+  "checkout.error.empty_commit": "Voer een commit-hash in.",
+  "checkout.error.empty_new_branch": "Voer een naam in voor de nieuwe branch."
 }

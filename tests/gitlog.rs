@@ -1121,3 +1121,114 @@ fn checkout_conflict_with_local_changes_errors() {
     // HEAD did not move
     assert_eq!(current_branch(&dir), "main");
 }
+
+// ---- gitcheckout data layer (see dev/gitcheckout-plan.md) -------------------
+
+/// Repo with two commits, tags v1/v2, local branch `feature` and a bare
+/// remote holding main/alpha/beta (fetched, with origin/HEAD set).
+fn checkout_repo(tag: &str) -> (PathBuf, PathBuf) {
+    let dir = init_repo(&format!("co-{tag}"));
+    write(&dir, "a.txt", "base\n");
+    git(&dir, &["add", "-A"]);
+    git(&dir, &["commit", "-qm", "base"]);
+    git(&dir, &["tag", "v1"]);
+    write(&dir, "a.txt", "base\nmore\n");
+    git(&dir, &["add", "-A"]);
+    git(&dir, &["commit", "-qm", "more"]);
+    git(&dir, &["tag", "v2"]);
+    git(&dir, &["branch", "feature"]);
+
+    let origin = bare_remote(&format!("co-{tag}-origin"));
+    git(&dir, &["remote", "add", "origin", &origin.to_string_lossy()]);
+    git(&dir, &["push", "-q", "origin", "main"]);
+    // the extra remote branches are created in the bare repo itself, so
+    // the source repo has no local `alpha`/`beta` (the --track DWIM must
+    // create them)
+    git(&origin, &["branch", "alpha", "HEAD~1"]);
+    git(&origin, &["branch", "beta", "HEAD~1"]);
+    git(&dir, &["fetch", "-q", "origin"]);
+    // creates the symbolic refs/remotes/origin/HEAD (must be skipped)
+    git(&dir, &["remote", "set-head", "origin", "-a"]);
+    (dir, origin)
+}
+
+#[test]
+fn branches_all_and_tags_list() {
+    let (dir, _origin) = checkout_repo("list");
+    assert_eq!(
+        branches_all(&dir),
+        vec![
+            ("feature".to_string(), false),
+            ("main".to_string(), false),
+            ("origin/alpha".to_string(), true),
+            ("origin/beta".to_string(), true),
+            ("origin/main".to_string(), true),
+        ]
+    );
+    assert_eq!(tags_list(&dir), vec!["v1".to_string(), "v2".to_string()]);
+}
+
+#[test]
+fn checkout_opts_track_remote() {
+    let (dir, _origin) = checkout_repo("track");
+    // --track on a remote branch: DWIM creates the local tracking branch
+    checkout_opts(&dir, "origin/alpha", &CheckoutOpts { track: true, ..Default::default() }).unwrap();
+    assert_eq!(current_branch(&dir), "alpha");
+    assert_eq!(upstream_of(&dir), Some(("origin".to_string(), "alpha".to_string())));
+    assert_eq!(head_hash(&dir).as_deref(), Some(rev(&dir, "origin/alpha").as_str()));
+}
+
+#[test]
+fn checkout_opts_detach_and_targets() {
+    let (dir, _origin) = checkout_repo("detach");
+    // remote branch without tracking detaches
+    checkout_opts(&dir, "origin/beta", &CheckoutOpts { detach: true, ..Default::default() }).unwrap();
+    assert_eq!(current_branch(&dir), "");
+    assert_eq!(head_hash(&dir).as_deref(), Some(rev(&dir, "origin/beta").as_str()));
+    // a tag detaches at the tagged commit
+    checkout_opts(&dir, "v1", &CheckoutOpts::default()).unwrap();
+    assert_eq!(current_branch(&dir), "");
+    assert_eq!(head_hash(&dir).as_deref(), Some(rev(&dir, "v1^{commit}").as_str()));
+    // a full commit hash detaches there
+    let main_hash = rev(&dir, "main");
+    checkout_opts(&dir, &main_hash, &CheckoutOpts::default()).unwrap();
+    assert_eq!(current_branch(&dir), "");
+    assert_eq!(head_hash(&dir).as_deref(), Some(main_hash.as_str()));
+    // an unknown target fails and leaves HEAD alone
+    checkout_opts(&dir, "main", &CheckoutOpts::default()).unwrap();
+    let before = head_hash(&dir);
+    assert!(checkout_opts(&dir, "nope", &CheckoutOpts::default()).is_err());
+    assert_eq!(head_hash(&dir), before);
+}
+
+#[test]
+fn checkout_opts_create_and_overwrite() {
+    let (dir, _origin) = checkout_repo("create");
+    // -b: new branch checked out at the target, source untouched
+    checkout_opts(&dir, "main", &CheckoutOpts { create: Some("fresh".into()), ..Default::default() }).unwrap();
+    assert_eq!(current_branch(&dir), "fresh");
+    assert_eq!(head_hash(&dir).as_deref(), Some(rev(&dir, "main").as_str()));
+    assert!(branches_all(&dir).contains(&("fresh".to_string(), false)));
+    // -B: an existing branch is reset to the target
+    git(&dir, &["branch", "stale", "v1"]);
+    checkout_opts(
+        &dir,
+        "main",
+        &CheckoutOpts { create: Some("stale".into()), overwrite: true, ..Default::default() },
+    )
+    .unwrap();
+    assert_eq!(current_branch(&dir), "stale");
+    assert_eq!(head_hash(&dir).as_deref(), Some(rev(&dir, "main").as_str()));
+    // -b on an existing branch fails, -B succeeds
+    assert!(checkout_opts(&dir, "main", &CheckoutOpts { create: Some("stale".into()), ..Default::default() }).is_err());
+    // create from a remote target with --track: new branch with upstream
+    checkout_opts(
+        &dir,
+        "origin/beta",
+        &CheckoutOpts { create: Some("newbeta".into()), track: true, ..Default::default() },
+    )
+    .unwrap();
+    assert_eq!(current_branch(&dir), "newbeta");
+    assert_eq!(upstream_of(&dir), Some(("origin".to_string(), "beta".to_string())));
+    assert_eq!(head_hash(&dir).as_deref(), Some(rev(&dir, "origin/beta").as_str()));
+}

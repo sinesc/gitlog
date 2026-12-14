@@ -117,5 +117,21 @@
   "pull.dropped.hint": "Ainda nada se perdeu - os commits continuam no reflog. Desfaça o pull com o botão abaixo e depois envie o commit emendado com \"force with lease\" (gitpush) ou faça da remoção um commit separado.",
   "pull.undo": "Desfazer o pull",
   "error.undo_failed": "Falha ao desfazer o pull: %{error}",
-  "commit.pushed_amend": "Aviso: o último commit já foi enviado. Emendá-lo reescreve o histórico publicado - precisa de fazer force-push (gitpush, force with lease), e um pull --rebase posterior descartaria o commit emendado."
+  "commit.pushed_amend": "Aviso: o último commit já foi enviado. Emendá-lo reescreve o histórico publicado - precisa de fazer force-push (gitpush, force with lease), e um pull --rebase posterior descartaria o commit emendado.",
+  "checkout.title": "git checkout - %{branch}",
+  "checkout.group.target": "Checkout",
+  "checkout.group.options": "Opções",
+  "checkout.branch": "Ramo",
+  "checkout.tag": "Tag",
+  "checkout.commit": "Commit",
+  "checkout.commit_hash": "hash do commit",
+  "checkout.new_branch": "Criar um novo ramo",
+  "checkout.new_branch_name": "nome do novo ramo",
+  "checkout.track_remote": "Seguir o ramo remoto",
+  "checkout.overwrite": "Sobrescrever o ramo se existir",
+  "checkout.cancel": "Cancelar",
+  "checkout.checkout": "Checkout",
+  "checkout.error.empty_target": "Não há nada para fazer checkout.",
+  "checkout.error.empty_commit": "Introduza um hash de commit.",
+  "checkout.error.empty_new_branch": "Introduza um nome para o novo ramo."
 }

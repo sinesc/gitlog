@@ -2,7 +2,7 @@
 
 GTK4 toolset for working with git. The name "gitlog" is historic: the
 crate ships several binaries (`src/bin/`): `gitlog` (history viewer), `gitcommit`,
-`gitpush`, `gitpull`, `gitrebase`. Shared logic lives in the library crate (`src/`).
+`gitpush`, `gitpull`, `gitcheckout`, `gitrebase`. Shared logic lives in the library crate (`src/`).
 
 ## Stack & Gotchas
 

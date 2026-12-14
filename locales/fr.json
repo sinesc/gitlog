@@ -117,5 +117,21 @@
   "pull.dropped.hint": "Rien n'est perdu pour l'instant - les commits sont toujours dans le reflog. Annulez le pull avec le bouton ci-dessous, puis poussez le commit amendé avec « force with lease » (gitpush) ou faites de la suppression un commit séparé.",
   "pull.undo": "Annuler le pull",
   "error.undo_failed": "L'annulation du pull a échoué : %{error}",
-  "commit.pushed_amend": "Avertissement : le dernier commit a déjà été poussé. L'amender réécrit l'historique publié - vous devez le pousser en force (gitpush, force with lease), et un pull --rebase ultérieur supprimerait le commit amendé."
+  "commit.pushed_amend": "Avertissement : le dernier commit a déjà été poussé. L'amender réécrit l'historique publié - vous devez le pousser en force (gitpush, force with lease), et un pull --rebase ultérieur supprimerait le commit amendé.",
+  "checkout.title": "git checkout - %{branch}",
+  "checkout.group.target": "Checkout",
+  "checkout.group.options": "Options",
+  "checkout.branch": "Branche",
+  "checkout.tag": "Tag",
+  "checkout.commit": "Commit",
+  "checkout.commit_hash": "hash du commit",
+  "checkout.new_branch": "Créer une nouvelle branche",
+  "checkout.new_branch_name": "nom de la nouvelle branche",
+  "checkout.track_remote": "Suivre la branche distante",
+  "checkout.overwrite": "Écraser la branche si elle existe",
+  "checkout.cancel": "Annuler",
+  "checkout.checkout": "Checkout",
+  "checkout.error.empty_target": "Rien à checker out.",
+  "checkout.error.empty_commit": "Veuillez saisir un hash de commit.",
+  "checkout.error.empty_new_branch": "Veuillez saisir un nom pour la nouvelle branche."
 }

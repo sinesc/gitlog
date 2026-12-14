@@ -244,3 +244,43 @@ fn dropped_commits_labels_resolve_in_every_locale() {
         "Pull r\u{fc}ckg\u{e4}ngig machen"
     );
 }
+
+#[test]
+fn checkout_strings_resolve_in_every_locale() {
+    for locale in LOCALES {
+        let title = rust_i18n::t!("checkout.title", locale = locale, branch = "main");
+        assert_eq!(title, "git checkout - main", "{locale}");
+        for key in [
+            "checkout.group.target",
+            "checkout.group.options",
+            "checkout.branch",
+            "checkout.tag",
+            "checkout.commit",
+            "checkout.commit_hash",
+            "checkout.new_branch",
+            "checkout.new_branch_name",
+            "checkout.track_remote",
+            "checkout.overwrite",
+            "checkout.cancel",
+            "checkout.checkout",
+            "checkout.error.empty_target",
+            "checkout.error.empty_commit",
+            "checkout.error.empty_new_branch",
+        ] {
+            let value = rust_i18n::t!(key, locale = locale);
+            assert_ne!(value, key, "{locale}: {key} missing");
+        }
+        // the reused error key interpolates in every locale
+        let err = rust_i18n::t!("error.checkout_failed", locale = locale, error = "boom");
+        assert!(err.contains("boom"), "{locale}: {err}");
+    }
+    // the German wording is checked explicitly (development locale)
+    assert_eq!(
+        rust_i18n::t!("checkout.new_branch", locale = "de"),
+        "Neuen Branch erstellen"
+    );
+    assert_eq!(
+        rust_i18n::t!("checkout.overwrite", locale = "de"),
+        "Branch \u{fc}berschreiben, falls er existiert"
+    );
+}

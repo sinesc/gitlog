@@ -188,6 +188,105 @@ pub fn checkout(repo: &Path, target: &str) -> Result<(), String> {
     run_git(repo, &["checkout", target])
 }
 
+/// Options for one `git checkout` (the gitcheckout window); see
+/// `checkout_opts` for the command mapping.
+#[derive(Clone, Default)]
+pub struct CheckoutOpts {
+    /// Create (and check out) a new branch at `target` (-b, or -B with
+    /// `overwrite`).
+    pub create: Option<String>,
+    /// Set the upstream of the resulting local branch (--track).
+    pub track: bool,
+    /// Check out `target` detached (--detach).
+    pub detach: bool,
+    /// Reset an existing branch instead of failing (-B; implies `create`).
+    pub overwrite: bool,
+}
+
+/// `git checkout` with options; `target` is a branch name (possibly
+/// "remote/branch"), a tag or a commit hash.
+pub fn checkout_opts(
+    repo: &Path,
+    target: &str,
+    opts: &CheckoutOpts,
+) -> Result<(), String> {
+    let mut args = vec!["checkout".to_string()];
+    if opts.track {
+        args.push("--track".into());
+    }
+    if opts.detach {
+        args.push("--detach".into());
+    }
+    if let Some(name) = &opts.create {
+        args.push(if opts.overwrite { "-B" } else { "-b" }.into());
+        args.push(name.clone());
+    }
+    args.push(target.to_string());
+    let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+    run_git(repo, &refs)
+}
+
+/// All branches: local names first (sorted), then remote-tracking branches
+/// as "remote/branch" (sorted); the second tuple element is `true` for
+/// remote entries. Symbolic `refs/remotes/*/HEAD` refs are skipped.
+pub fn branches_all(repo: &Path) -> Vec<(String, bool)> {
+    let Ok(output) = Command::new("git")
+        .args([
+            "-C",
+            &repo.to_string_lossy(),
+            "for-each-ref",
+            "refs/heads",
+            "refs/remotes",
+            "--format=%(refname)\x01%(refname:short)",
+        ])
+        .output()
+    else {
+        return Vec::new();
+    };
+    let mut local: Vec<String> = Vec::new();
+    let mut remote: Vec<String> = Vec::new();
+    for line in String::from_utf8_lossy(&output.stdout).lines() {
+        let Some((refname, short)) = line.split_once('\x01') else { continue };
+        let refname = refname.trim();
+        let short = short.trim();
+        if short.is_empty() {
+            continue;
+        }
+        if let Some(name) = refname.strip_prefix("refs/heads/") {
+            local.push(name.to_string());
+        } else if let Some(name) = refname.strip_prefix("refs/remotes/") {
+            // skip symbolic HEAD refs (e.g. refs/remotes/origin/HEAD)
+            if name.ends_with("/HEAD") {
+                continue;
+            }
+            remote.push(short.to_string());
+        }
+    }
+    local.sort();
+    remote.sort();
+    local
+        .into_iter()
+        .map(|n| (n, false))
+        .chain(remote.into_iter().map(|n| (n, true)))
+        .collect()
+}
+
+/// All tag names, alphabetically.
+pub fn tags_list(repo: &Path) -> Vec<String> {
+    let Ok(output) = Command::new("git")
+        .args(["-C", &repo.to_string_lossy(), "tag", "--sort=refname"])
+        .output()
+    else {
+        return Vec::new();
+    };
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(ToOwned::to_owned)
+        .collect()
+}
+
 /// Create branch `name` at `hash` without checking it out.
 pub fn create_branch(repo: &Path, name: &str, hash: &str) -> Result<(), String> {
     run_git(repo, &["branch", name, hash])

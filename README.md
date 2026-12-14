@@ -11,6 +11,9 @@ inspired by TortoiseGit. Currently included tools:
 - `gitpull`: Fetch/pull from a remote (fetch only / merge / rebase) with a
   conflicts window (3-way meld, commit merge, continue-rebase loop), reports
   local commits the rebase dropped silently and can undo the pull, ...
+- `gitcheckout`: Switch to a branch (local or remote, optionally tracking),
+  a tag or a commit; can create a new branch at the target, optionally
+  overwriting an existing one.
 - `gitrebase`: Currently only used for editing commit details (message/author/...)
 
 Currently supported file managers:
@@ -40,13 +43,15 @@ are not installed; add `--install-system-deps` to install them via apt
 Builds the project (arguments are passed to `build.sh`, e.g.
 `./install.sh --install-system-deps`), then installs:
 
-- `gitlog` / `gitcommit` / `gitpush` / `gitpull` / `gitrebase` → `~/.local/bin`
+- `gitlog` / `gitcommit` / `gitpush` / `gitpull` / `gitcheckout` / `gitrebase`
+  → `~/.local/bin`
 - `gitlog.nemo_action` / `gitcommit.nemo_action` /
-  `gitpush.nemo_action` / `gitpull.nemo_action` / `check-git-dir.sh` →
+  `gitpush.nemo_action` / `gitpull.nemo_action` / `gitcheckout.nemo_action` /
+  `check-git-dir.sh` →
   `~/.local/share/nemo/actions`
 
 The Nemo context menu actions (right-click a directory) run `gitlog %F`,
-`gitcommit %F`, `gitpush %F` and `gitpull %F`. They only show up on directories that contain a
+`gitcommit %F`, `gitpush %F`, `gitpull %F` and `gitcheckout %F`. They only show up on directories that contain a
 `.git` entry. Make sure `~/.local/bin` is in your `PATH` and restart Nemo
 (e.g. log out/in) after installing.
 
@@ -57,6 +62,7 @@ target/release/gitlog [/path/to/project]      # commit history (default: current
 target/release/gitcommit [/path/to/project]   # commit window
 target/release/gitpush [/path/to/project]     # push window
 target/release/gitpull [/path/to/project]     # pull window
+target/release/gitcheckout [/path/to/project]  # checkout window
 target/release/gitrebase [/path/to/project] <commit-hash>   # edit commit details
 ```
 

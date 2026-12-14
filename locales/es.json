@@ -117,5 +117,21 @@
   "pull.dropped.hint": "Aún no se ha perdido nada - los commits siguen en el reflog. Deshaga el pull con el botón de abajo y luego suba el commit amendeado con \"force with lease\" (gitpush) o convierta la eliminación en un commit aparte.",
   "pull.undo": "Deshacer el pull",
   "error.undo_failed": "Deshacer el pull falló: %{error}",
-  "commit.pushed_amend": "Advertencia: el último commit ya fue subido. Amenderlo reescribe la historia publicada - debe forzar el push (gitpush, force with lease), y un pull --rebase posterior descartaría el commit amendeado."
+  "commit.pushed_amend": "Advertencia: el último commit ya fue subido. Amenderlo reescribe la historia publicada - debe forzar el push (gitpush, force with lease), y un pull --rebase posterior descartaría el commit amendeado.",
+  "checkout.title": "git checkout - %{branch}",
+  "checkout.group.target": "Checkout",
+  "checkout.group.options": "Opciones",
+  "checkout.branch": "Rama",
+  "checkout.tag": "Etiqueta",
+  "checkout.commit": "Commit",
+  "checkout.commit_hash": "hash del commit",
+  "checkout.new_branch": "Crear una rama nueva",
+  "checkout.new_branch_name": "nombre de la nueva rama",
+  "checkout.track_remote": "Seguir la rama remota",
+  "checkout.overwrite": "Sobrescribir la rama si existe",
+  "checkout.cancel": "Cancelar",
+  "checkout.checkout": "Checkout",
+  "checkout.error.empty_target": "No hay nada que hacer checkout.",
+  "checkout.error.empty_commit": "Introduce un hash de commit.",
+  "checkout.error.empty_new_branch": "Introduce un nombre para la nueva rama."
 }
