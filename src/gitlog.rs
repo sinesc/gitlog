@@ -886,6 +886,86 @@ pub fn restore_path(repo: &Path, path: &str) -> Result<(), String> {
     run_git(repo, &["restore", "--source=HEAD", "--staged", "--worktree", "--", path])
 }
 
+// ---- stash support (see dev/gitstash-plan.md) ------------------------------
+
+/// One entry of the stash list, newest first (the order of refs/stash).
+#[derive(Clone)]
+pub struct StashEntry {
+    /// 0 for stash@{0}
+    pub index: usize,
+    /// "stash@{0}"
+    pub id: String,
+    /// "WIP on main: abc1234 last commit subject"
+    pub subject: String,
+    /// Creation time, unix seconds; localized in the UI (`i18n::format_timestamp`).
+    pub timestamp: i64,
+}
+
+/// `git stash list`, newest first; empty when there are no stashes.
+pub fn stash_list(repo: &Path) -> Vec<StashEntry> {
+    // stash list forwards its options to git log; %ct is the creation time
+    // of the stash commit
+    let Ok(output) = Command::new("git")
+        .args(["-C", &repo.to_string_lossy()])
+        .args(["stash", "list", "--format=%gd\x1f%s\x1f%ct"])
+        .output()
+    else {
+        return Vec::new();
+    };
+    if !output.status.success() {
+        return Vec::new();
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    text.lines()
+        .filter_map(|line| {
+            let mut fields = line.split(SEP);
+            let id = fields.next()?;
+            let subject = fields.next()?;
+            let timestamp = fields.next()?.parse::<i64>().ok()?;
+            // "%gd" is "stash@{n}": pull the number out so the UI does not
+            // have to parse it again
+            let index = id
+                .trim_start_matches("stash@{")
+                .trim_end_matches('}')
+                .parse::<usize>()
+                .ok()?;
+            Some(StashEntry {
+                index,
+                id: id.to_string(),
+                subject: subject.to_string(),
+                timestamp,
+            })
+        })
+        .collect()
+}
+
+/// `git stash push`, with an optional message and untracked files.
+pub fn stash_push(
+    repo: &Path,
+    message: Option<&str>,
+    include_untracked: bool,
+) -> Result<(), String> {
+    let mut args = vec!["stash", "push"];
+    if let Some(m) = message {
+        args.push("--message");
+        args.push(m);
+    }
+    if include_untracked {
+        args.push("--include-untracked");
+    }
+    run_git(repo, &args)
+}
+
+/// `git stash pop stash@{index}`; a conflicting pop keeps the entry.
+pub fn stash_pop(repo: &Path, index: usize) -> Result<(), String> {
+    run_git(repo, &["stash", "pop", &format!("stash@{{{index}}}")])
+}
+
+/// `git stash apply stash@{index}`; keeps the entry.
+pub fn stash_apply(repo: &Path, index: usize) -> Result<(), String> {
+    run_git(repo, &["stash", "apply", &format!("stash@{{{index}}}")])
+}
+
 /// Append one pattern line to `<repo>/.gitignore` (the file is created when
 /// missing); a pattern that is already present verbatim is not added again.
 pub fn append_gitignore(repo: &Path, pattern: &str) -> Result<(), String> {

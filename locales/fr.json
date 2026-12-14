@@ -133,5 +133,17 @@
   "checkout.checkout": "Checkout",
   "checkout.error.empty_target": "Rien à checker out.",
   "checkout.error.empty_commit": "Veuillez saisir un hash de commit.",
-  "checkout.error.empty_new_branch": "Veuillez saisir un nom pour la nouvelle branche."
+  "checkout.error.empty_new_branch": "Veuillez saisir un nom pour la nouvelle branche.",
+  "stash.title": "git stash",
+  "stash.group.stash": "Stash",
+  "stash.push": "Push",
+  "stash.pop": "Pop",
+  "stash.apply": "Apply",
+  "stash.cancel": "Annuler",
+  "stash.col.id": "Stash",
+  "stash.col.message": "Message",
+  "stash.col.created": "Créé",
+  "stash.include_untracked": "Inclure les fichiers non suivis",
+  "stash.message": "message",
+  "stash.error.failed": "Échec de l'action de stash : %{error}"
 }

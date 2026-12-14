@@ -133,5 +133,17 @@
   "checkout.checkout": "Checkout",
   "checkout.error.empty_target": "Er is niets om uit te checken.",
   "checkout.error.empty_commit": "Voer een commit-hash in.",
-  "checkout.error.empty_new_branch": "Voer een naam in voor de nieuwe branch."
+  "checkout.error.empty_new_branch": "Voer een naam in voor de nieuwe branch.",
+  "stash.title": "git stash",
+  "stash.group.stash": "Stash",
+  "stash.push": "Push",
+  "stash.pop": "Pop",
+  "stash.apply": "Apply",
+  "stash.cancel": "Annuleren",
+  "stash.col.id": "Stash",
+  "stash.col.message": "Bericht",
+  "stash.col.created": "Aangemaakt",
+  "stash.include_untracked": "Niet-gevolgde bestanden opnemen",
+  "stash.message": "bericht",
+  "stash.error.failed": "Stash-bewerking mislukt: %{error}"
 }
