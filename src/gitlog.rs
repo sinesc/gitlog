@@ -151,6 +151,48 @@ pub fn branch_tips(repo: &Path) -> HashMap<String, Vec<String>> {
     map
 }
 
+/// Full 40-char hash of the current HEAD; `None` for a repository without
+/// commits (unborn HEAD).
+pub fn head_hash(repo: &Path) -> Option<String> {
+    run_git_capture(repo, &["rev-parse", "HEAD"], &[])
+        .ok()
+        .filter(|s| !s.is_empty())
+}
+
+/// Local branch names whose tip is exactly `hash` (empty when no local
+/// branch points at it), in refname order. Remote refs are not included.
+pub fn branches_at(repo: &Path, hash: &str) -> Vec<String> {
+    let Ok(output) = Command::new("git")
+        .args([
+            "-C",
+            &repo.to_string_lossy(),
+            "for-each-ref",
+            "refs/heads",
+            &format!("--points-at={hash}"),
+            "--format=%(refname:short)",
+        ])
+        .output()
+    else {
+        return Vec::new();
+    };
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(ToOwned::to_owned)
+        .collect()
+}
+
+/// Check out a commit (detached HEAD) or a branch.
+pub fn checkout(repo: &Path, target: &str) -> Result<(), String> {
+    run_git(repo, &["checkout", target])
+}
+
+/// Create branch `name` at `hash` without checking it out.
+pub fn create_branch(repo: &Path, name: &str, hash: &str) -> Result<(), String> {
+    run_git(repo, &["branch", name, hash])
+}
+
 /// File sizes (bytes) of all files at the given commit, keyed by path.
 pub fn file_sizes(repo: &Path, hash: &str) -> HashMap<String, u64> {
     let Ok(output) = Command::new("git")

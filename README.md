@@ -3,7 +3,9 @@
 A set of Linux UI tools with file manager integration to work with git,
 inspired by TortoiseGit. Currently included tools:
 
-- `gitlog`: Searchable git history, shows details for selected commit.
+- `gitlog`: Searchable git history, shows details for selected commit;
+  right-click offers switching/checking out a commit (or its branch),
+  creating a branch at it and editing the commit details.
 - `gitcommit`: Commit window, supports amending.
 - `gitpush`: Push to remotes, supports including tags, force [with lease], ...
 - `gitpull`: Fetch/pull from a remote (fetch only / merge / rebase) with a
@@ -59,4 +61,4 @@ target/release/gitrebase [/path/to/project] <commit-hash>   # edit commit detail
 ```
 
 `gitrebase` is also opened from `gitlog` by double-clicking a commit in the
-commit list.
+commit list (or via the row's context menu, "Edit commit").

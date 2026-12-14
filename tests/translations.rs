@@ -70,7 +70,19 @@ fn rebase_title_resolves_in_every_locale() {
 
 #[test]
 fn context_menu_keys_resolve_in_every_locale() {
-    for key in ["ctx.open_diff", "ctx.revert", "ctx.ignore_file", "ctx.ignore_dir"] {
+    for key in [
+        "ctx.open_diff",
+        "ctx.revert",
+        "ctx.ignore_file",
+        "ctx.ignore_dir",
+        "ctx.checkout",
+        "ctx.checkout_branch",
+        "ctx.create_branch",
+        "ctx.branch_placeholder",
+        "ctx.switch_to_new",
+        "ctx.edit_commit",
+        "dialog.create",
+    ] {
         for locale in LOCALES {
             let s = rust_i18n::t!(key, locale = locale);
             assert!(!s.is_empty(), "{key} missing in {locale}");
@@ -79,6 +91,27 @@ fn context_menu_keys_resolve_in_every_locale() {
     }
     assert_eq!(rust_i18n::t!("ctx.ignore_dir", locale = "en"), "Add directory to .gitignore");
     assert_eq!(rust_i18n::t!("ctx.ignore_dir", locale = "de"), "Ordner zu .gitignore hinzufügen");
+    assert_eq!(rust_i18n::t!("ctx.checkout_branch", locale = "en", branch = "main"), "Switch to main");
+    assert_eq!(rust_i18n::t!("ctx.checkout_branch", locale = "de", branch = "main"), "Wechseln zu main");
+}
+
+#[test]
+fn checkout_and_branch_errors_resolve_and_interpolate_in_every_locale() {
+    let e = "boom";
+    for locale in LOCALES {
+        let s = rust_i18n::t!("error.checkout_failed", locale = locale, error = &e);
+        assert!(s.contains("boom"), "error.checkout_failed missing in {locale}");
+        let s = rust_i18n::t!("error.create_branch_failed", locale = locale, error = &e);
+        assert!(s.contains("boom"), "error.create_branch_failed missing in {locale}");
+    }
+    assert_eq!(
+        rust_i18n::t!("error.checkout_failed", locale = "en", error = &e),
+        "Checkout failed: boom"
+    );
+    assert_eq!(
+        rust_i18n::t!("error.create_branch_failed", locale = "de", error = &e),
+        "Branch-Erstellung fehlgeschlagen: boom"
+    );
 }
 
 #[test]

@@ -124,6 +124,132 @@ enum Msg {
     Sizes { hash: String, map: HashMap<String, u64> },
 }
 
+/// The commit the history context menu was opened for.
+#[derive(Clone)]
+struct CtxCommit {
+    /// Abbreviated hash, as shown in the list (a valid rev)
+    hash: String,
+    /// First local branch whose tip is this commit (the checkout target;
+    /// `None` means the commit is checked out detached)
+    branch: Option<String>,
+}
+
+fn error_dialog(parent: &gtk::Window, text: &str) {
+    let dialog = gtk::MessageDialog::builder()
+        .transient_for(parent)
+        .message_type(gtk::MessageType::Error)
+        .text(text)
+        .buttons(gtk::ButtonsType::Ok)
+        .build();
+    dialog.set_property("modal", &true);
+    dialog.connect_response(|dialog, _response| dialog.close());
+    // present() so the error dialog is activated (and comes to front)
+    // without the user having to click it first
+    dialog.present();
+}
+
+/// Open one commit's details in the gitrebase editor binary; the action
+/// behind double-clicking a history row and the context menu's
+/// "Edit commit" entry.
+fn open_edit_commit(repo: &std::path::Path, rebase_bin: &std::path::Path, hash: &str) {
+    if let Err(e) = std::process::Command::new(rebase_bin)
+        .args([repo.to_string_lossy().as_ref(), hash])
+        .spawn()
+    {
+        eprintln!("gitlog: cannot open gitrebase: {e}");
+    }
+}
+
+/// One flat menu row button bound to an action; closes the popover on click
+/// (the label of an action-bound button follows the action's label).
+fn menu_button(popover: &gtk::Popover, label: &str, action: &str) -> gtk::Button {
+    let item = gtk::Button::builder().label(label).build();
+    item.add_css_class("flat");
+    // left-align the label like a menu row (the label is the button's child)
+    if let Some(child) = item.child().and_then(|w| w.downcast::<gtk::Label>().ok()) {
+        child.set_xalign(0.0);
+    }
+    item.set_action_name(Some(action));
+    let pop = popover.clone();
+    item.connect_clicked(move |_b| pop.popdown());
+    item
+}
+
+/// Modal "create branch" dialog: a branch name input plus a "switch to the
+/// new branch" checkbox. On OK it runs `git branch <name> <hash>` (and
+/// `git checkout <name>` when the checkbox is set), then calls `done` so
+/// the caller can refresh; git failures go into an error dialog.
+fn create_branch_dialog(
+    win: &gtk::Window,
+    repo: &std::path::Path,
+    hash: &str,
+    done: Arc<dyn Fn()>,
+) {
+    let box_ = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    box_.set_margin_start(12);
+    box_.set_margin_end(12);
+    box_.set_margin_top(12);
+    box_.set_margin_bottom(4);
+    let entry = gtk::Entry::builder()
+        .placeholder_text(&*t!("ctx.branch_placeholder"))
+        .width_request(320)
+        .build();
+    // the entry has the keyboard focus as soon as the dialog maps, so the
+    // branch name can be typed without clicking into it first
+    let dialog = gtk::Dialog::builder()
+        .title(&*t!("ctx.create_branch"))
+        .transient_for(win)
+        .focus_widget(&entry)
+        .build();
+    dialog.set_property("modal", &true);
+    dialog.add_button(&*t!("commit.cancel"), gtk::ResponseType::Cancel);
+    dialog.add_button(&*t!("dialog.create"), gtk::ResponseType::Ok);
+    let switch = gtk::CheckButton::with_label(&*t!("ctx.switch_to_new"));
+    box_.append(&entry);
+    box_.append(&switch);
+    dialog.content_area().append(&box_);
+    // Enter in the entry acts like the OK button
+    let dlg = dialog.clone();
+    let entry_for_key = entry.clone();
+    entry.connect_activate(move |_e| dlg.response(gtk::ResponseType::Ok));
+
+    let repo = repo.to_path_buf();
+    let hash = hash.to_string();
+    let win = win.clone();
+    let entry_c = entry_for_key;
+    let switch_c = switch;
+    dialog.connect_response(move |dialog, response| {
+        if response != gtk::ResponseType::Ok {
+            dialog.close();
+            return;
+        }
+        let name = entry_c.text().trim().to_string();
+        if name.is_empty() {
+            dialog.close();
+            return;
+        }
+        let to_switch = switch_c.is_active();
+        dialog.close();
+        match gl::create_branch(&repo, &name, &hash) {
+            Ok(()) => {
+                if to_switch {
+                    if let Err(e) = gl::checkout(&repo, &name) {
+                        error_dialog(&win, &t!("error.checkout_failed", error = &e));
+                    }
+                }
+                done();
+            }
+            Err(e) => {
+                error_dialog(&win, &t!("error.create_branch_failed", error = &e));
+            }
+        }
+    });
+    // present() rather than show(): it additionally asks the window
+    // manager to activate the dialog, so the entry (the dialog's focus
+    // widget) receives keyboard input right away without clicking first
+    dialog.present();
+}
+
 struct Ui {
     commits: Arc<Mutex<Vec<gl::Commit>>>,
     sizes: Arc<Mutex<SizeCache>>,
@@ -294,7 +420,11 @@ fn main() -> ExitCode {
                 "scrollbar.horizontal slider { min-height: 12px; margin: 2px; }
                  scrollbar.vertical slider { min-width: 12px; margin: 2px; }
                  /* visible separators above and below the middle pane */
-                 .pane-separator { border-top: 2px solid @borders; border-bottom: 2px solid @borders; margin: 2px; }",
+                 .pane-separator { border-top: 2px solid @borders; border-bottom: 2px solid @borders; margin: 2px; }
+                 /* context-menu rows (plain buttons, see menu_button) */
+                 .ctx-menu > button.flat { padding: 6px 10px; min-height: 0; }
+                 .ctx-menu > button.flat:active:not(:disabled) { background-color: alpha(currentColor, 0.18); }
+                 .ctx-menu > button.flat:focus-visible { outline: 2px solid accent-color; outline-offset: -2px;}",
             );
             gtk::style_context_add_provider_for_display(
                 &display,
@@ -626,18 +756,19 @@ fn main() -> ExitCode {
         }
 
         // ---- edit commit details: double-click a commit ------------------------
+        // the sibling binary next to this executable (works both in
+        // the build tree and after install.sh); PATH as fallback
+        let rebase_bin = std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(|d| d.join("gitrebase")))
+            .filter(|p| p.exists())
+            .unwrap_or_else(|| std::path::PathBuf::from("gitrebase"));
         {
             let log_tree = ui.log_tree.clone();
             let log_store = ui.log_store.clone();
             let log_filter = log_filter.clone();
-            let repo = ui.repo.to_string_lossy().into_owned();
-            // the sibling binary next to this executable (works both in
-            // the build tree and after install.sh); PATH as fallback
-            let rebase_bin = std::env::current_exe()
-                .ok()
-                .and_then(|p| p.parent().map(|d| d.join("gitrebase")))
-                .filter(|p| p.exists())
-                .unwrap_or_else(|| std::path::PathBuf::from("gitrebase"));
+            let repo = ui.repo.clone();
+            let rebase_bin = rebase_bin.clone();
             log_tree.connect_row_activated(move |_tree, path, _column| {
                 // same filtered-model path conversion as the
                 // selection-changed handler
@@ -647,13 +778,8 @@ fn main() -> ExitCode {
                 let Some(iter) = log_store.iter(&store_path) else {
                     return;
                 };
-                let h = log_store.get(&iter, LOG_HASH as i32);
-                if let Err(e) = std::process::Command::new(&rebase_bin)
-                    .args([&repo, &h])
-                    .spawn()
-                {
-                    eprintln!("gitlog: cannot open gitrebase: {e}");
-                }
+                let h: String = log_store.get(&iter, LOG_HASH as i32);
+                open_edit_commit(&repo, &rebase_bin, &h);
             });
         }
 
@@ -688,6 +814,158 @@ fn main() -> ExitCode {
                 });
             }
         });
+        // ---- context menu (right click on a commit row) -------------------------
+        // Switch/checkout to the commit (or to its local branch), create a
+        // branch at it, and edit its commit details (the double-click
+        // action), in the same plain-Popover + SimpleActionGroup menu shape
+        // as gitcommit's file list. The checkout entry is insensitive when
+        // the row is the current HEAD (nothing to switch to).
+        {
+            let tree = ui.log_tree.clone();
+            let tree_for_ctrl = tree.clone();
+            let log_store = ui.log_store.clone();
+            let log_filter = log_filter.clone();
+            let commits = ui.commits.clone();
+            let repo = ui.repo.clone();
+            let win = window.clone();
+            let rebase_bin = rebase_bin.clone();
+            let start_load = start_load.clone();
+            // the commit the menu was opened for; the action handlers read it
+            let ctx_commit: std::rc::Rc<std::cell::RefCell<Option<CtxCommit>>> =
+                std::rc::Rc::default();
+
+            let actions = gtk::gio::SimpleActionGroup::new();
+            let act_checkout = gtk::gio::SimpleAction::new("checkout", None);
+            let act_create_branch = gtk::gio::SimpleAction::new("create-branch", None);
+            let act_edit = gtk::gio::SimpleAction::new("edit-commit", None);
+
+            {
+                let ctx = ctx_commit.clone();
+                let repo = repo.clone();
+                let win = win.clone();
+                let start_load = start_load.clone();
+                act_checkout.connect_activate(move |_a, _p| {
+                    let Some(c) = ctx.borrow().clone() else { return };
+                    // branch tip -> check the branch out, otherwise detach
+                    let target = c.branch.clone().unwrap_or(c.hash.clone());
+                    match gl::checkout(&repo, &target) {
+                        Ok(()) => start_load(),
+                        Err(e) => {
+                            error_dialog(&win, &t!("error.checkout_failed", error = &e));
+                        }
+                    }
+                });
+            }
+            {
+                let ctx = ctx_commit.clone();
+                let repo = repo.clone();
+                let win = win.clone();
+                let start_load = start_load.clone();
+                act_create_branch.connect_activate(move |_a, _p| {
+                    let Some(c) = ctx.borrow().clone() else { return };
+                    create_branch_dialog(&win, &repo, &c.hash, start_load.clone());
+                });
+            }
+            {
+                let ctx = ctx_commit.clone();
+                let repo = repo.clone();
+                let rebase_bin = rebase_bin.clone();
+                act_edit.connect_activate(move |_a, _p| {
+                    let Some(c) = ctx.borrow().clone() else { return };
+                    open_edit_commit(&repo, &rebase_bin, &c.hash);
+                });
+            }
+            actions.add_action(&act_checkout);
+            actions.add_action(&act_create_branch);
+            actions.add_action(&act_edit);
+
+            let popover = gtk::Popover::builder().has_arrow(false).build();
+            popover.set_parent(&tree);
+            popover.insert_action_group("ctx", Some(&actions));
+            let menu_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
+            menu_box.add_css_class("menu");
+            menu_box.add_css_class("ctx-menu");
+            popover.set_child(Some(&menu_box));
+            // the checkout row's label is re-set per row in the gesture
+            // handler (the gio crate has no action-label binding, so the
+            // button carries the label itself; an action without a label
+            // does not override the button's own text)
+            let btn_checkout = menu_button(&popover, &t!("ctx.checkout"), "ctx.checkout");
+            menu_box.append(&btn_checkout);
+            menu_box.append(&menu_button(&popover, &t!("ctx.create_branch"), "ctx.create-branch"));
+            menu_box.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+            menu_box.append(&menu_button(&popover, &t!("ctx.edit_commit"), "ctx.edit-commit"));
+
+            let gesture = gtk::GestureClick::new();
+            gesture.set_button(gtk::gdk::BUTTON_SECONDARY);
+            // snapshot the row under a (filtered-model) path: checkout
+            // label/enabled state + the commit for the actions; false when
+            // the path has no row
+            let snapshot = {
+                let log_store = log_store.clone();
+                let log_filter = log_filter.clone();
+                let commits = commits.clone();
+                let repo = repo.clone();
+                let ctx_commit = ctx_commit.clone();
+                let act_checkout = act_checkout.clone();
+                let btn_checkout = btn_checkout.clone();
+                move |path: &gtk::TreePath| -> bool {
+                    // paths from the view refer to the filtered model
+                    let Some(store_path) =
+                        log_filter.convert_path_to_child_path(path)
+                    else {
+                        return false;
+                    };
+                    let Some(iter) = log_store.iter(&store_path) else { return false };
+                    let hash: String = log_store.get(&iter, LOG_HASH as i32);
+                    let idx: i64 = log_store.get(&iter, LOG_IDX as i32);
+                    let full = commits
+                        .lock()
+                        .unwrap()
+                        .get(idx as usize)
+                        .map(|c| c.full_hash.clone())
+                        .unwrap_or_default();
+                    // the label names the local branch when one tips at the
+                    // commit; otherwise the checkout detaches at the commit
+                    let branches = gl::branches_at(&repo, &hash);
+                    let branch = branches.first().cloned();
+                    let label = if let Some(b) = &branch {
+                        t!("ctx.checkout_branch", branch = b).into_owned()
+                    } else {
+                        t!("ctx.checkout").into_owned()
+                    };
+                    btn_checkout.set_label(&label);
+                    // nothing to switch when the row is the current HEAD
+                    act_checkout.set_enabled(
+                        gl::head_hash(&repo).as_deref() != Some(full.as_str()),
+                    );
+                    *ctx_commit.borrow_mut() = Some(CtxCommit { hash, branch });
+                    true
+                }
+            };
+            // dest_row_at_pos is deprecated in GTK 4 (TreeView itself is);
+            // it is still the way to find the row under a click position
+            #[allow(deprecated)]
+            gesture.connect_released(move |_g, _seq, x, y| {
+                // widget-relative coordinates of the click
+                let Some((Some(path), _pos)) = tree.dest_row_at_pos(x as i32, y as i32) else {
+                    return;
+                };
+                if !snapshot(&path) {
+                    return;
+                }
+                // the popover is centered on the pointing rectangle by
+                // default; shifting it right by half its width and up by
+                // the 1px rect height puts its top-left corner at the
+                // cursor (GTK still keeps the final position on screen)
+                popover.set_pointing_to(Some(&gtk::gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
+                let w = popover.measure(gtk::Orientation::Horizontal, -1).1;
+                popover.set_offset(w / 2, -1);
+                popover.popup();
+            });
+            tree_for_ctrl.add_controller(gesture);
+        }
+
         // F5: refresh the commit list
         {
             let start_load = Arc::clone(&start_load);

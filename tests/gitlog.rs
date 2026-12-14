@@ -1061,3 +1061,63 @@ fn run_git_capture_reports_output_and_errors() {
     let err = run_git_capture(&dir, &["rev-parse", "--verify", "nope"], &[]).unwrap_err();
     assert!(!err.is_empty());
 }
+
+#[test]
+fn branches_at_lists_local_tips_only() {
+    let dir = fixture_repo("branches-at");
+    let head = rev(&dir, "HEAD");
+    // two local branches at the tip commit, plus a remote ref that must
+    // not show up
+    git(&dir, &["branch", "release"]);
+    git(&dir, &["branch", "topic/zwei"]);
+    git(&dir, &["update-ref", "refs/remotes/origin/main", &head]);
+    assert_eq!(branches_at(&dir, &head), vec!["main", "release", "topic/zwei"]);
+    // a commit no local branch tips at (the fixture's first commit)
+    let first = git_out(&dir, &["rev-list", "--max-parents=0", "HEAD"]).trim().to_string();
+    assert!(branches_at(&dir, &first).is_empty());
+}
+
+#[test]
+fn head_hash_matches_current_head() {
+    let dir = fixture_repo("head-hash");
+    assert_eq!(head_hash(&dir).as_deref(), Some(rev(&dir, "HEAD").as_str()));
+    // detached HEAD still resolves (detach at the fixture's middle commit)
+    let mid = git_out(&dir, &["rev-parse", "HEAD~1"]).trim().to_string();
+    git(&dir, &["checkout", "-q", "--detach", &mid]);
+    assert_eq!(head_hash(&dir).as_deref(), Some(mid.as_str()));
+    // an unborn HEAD has no hash
+    let fresh = init_repo("head-hash-unborn");
+    assert_eq!(head_hash(&fresh), None);
+}
+
+#[test]
+fn checkout_detaches_and_create_branch_places_tip() {
+    let dir = fixture_repo("checkout-branch");
+    let first = git_out(&dir, &["rev-list", "--max-parents=0", "HEAD"]).trim().to_string();
+    // checkout of a plain hash detaches at that commit
+    checkout(&dir, &first).unwrap();
+    assert_eq!(current_branch(&dir), "");
+    assert_eq!(head_hash(&dir).as_deref(), Some(first.as_str()));
+    // create_branch does not check out, but checkout then lands on it
+    create_branch(&dir, "neu", &first).unwrap();
+    assert_eq!(current_branch(&dir), "");
+    // HEAD is detached at `first`, so `main` (at the fixture tip) is not
+    // among the branches pointing there
+    assert_eq!(branches_at(&dir, &first), vec!["neu"]);
+    checkout(&dir, "neu").unwrap();
+    assert_eq!(current_branch(&dir), "neu");
+    assert_eq!(head_hash(&dir).as_deref(), Some(first.as_str()));
+}
+
+#[test]
+fn checkout_conflict_with_local_changes_errors() {
+    let dir = fixture_repo("checkout-conflict");
+    // a.txt gains a line in the second commit; make a conflicting local
+    // change on the first commit's version, then try to go back
+    let first = git_out(&dir, &["rev-list", "--max-parents=0", "HEAD"]).trim().to_string();
+    write(&dir, "a.txt", "locally changed\n");
+    let err = checkout(&dir, &first).unwrap_err();
+    assert!(!err.is_empty());
+    // HEAD did not move
+    assert_eq!(current_branch(&dir), "main");
+}
